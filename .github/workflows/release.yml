@@ -1,21 +1,61 @@
-name: Release Docs
+name: Release Build
 
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag to attach artifacts to (e.g. v2026.11.28)"
-        required: true
-        default: "v2026.11.28"
+  push:
+    tags:
+      - 'v[0-9][0-9].[0-9][0-9].[0-9][0-9]'
 
 permissions:
   contents: write
 
 jobs:
-  package:
+  version:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Resolve release tag (auto-increment)
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "::notice::使用推送的 release tag: ${GITHUB_REF_NAME}"
+            exit 0
+          fi
+          tags="$(
+            gh api "repos/${GITHUB_REPOSITORY}/tags?per_page=100" \
+              --jq '.[].name' 2>/dev/null \
+              | grep -E '^v[0-9]{2}\.[0-9]{2}\.[0-9]{2}$' | sort -uV || true
+          )"
+          latest="$(printf '%s\n' "${tags}" | sed '/^$/d' | sort -uV | tail -1 || true)"
+          if [ -z "${latest:-}" ]; then
+            next="v00.00.01"
+          else
+            ver="${latest#v}"
+            major="${ver%%.*}"
+            rest="${ver#*.}"
+            minor="${rest%%.*}"
+            patch="${rest#*.}"
+            m=$((10#$major)); n=$((10#$minor)); p=$((10#$patch))
+            p=$((p + 1))
+            if [ "$p" -ge 10 ]; then p=0; n=$((n + 1)); fi
+            if [ "$n" -ge 10 ]; then n=0; m=$((m + 1)); fi
+            next="v$(printf '%02d.%02d.%02d' "$m" "$n" "$p")"
+          fi
+          echo "tag=${next}" >> "$GITHUB_OUTPUT"
+          echo "::notice::自动生成 release tag: ${next}（上次打包版本: ${latest:-无}）"
+
+  release:
+    needs: [version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
       - name: Package knowledge base
         run: |
           set -euo pipefail
@@ -24,9 +64,9 @@ jobs:
           tar --exclude='.git' --exclude='dist' -czf dist/programming-knowledge-base.tar.gz .
           cd dist
           sha256sum programming-knowledge-base.zip programming-knowledge-base.tar.gz > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ inputs.tag }}
-          name: ${{ inputs.tag }}
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: ${{ needs.version.outputs.tag }}
           generate_release_notes: true
           files: dist/*
