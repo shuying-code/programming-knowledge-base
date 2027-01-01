@@ -33,7 +33,28 @@
 - [Rust 자주 쓰는 프레임워크와 실전 가이드](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, 계층화와 배포.
 - [axum-todo-api 예제 프로젝트](<03_Rust/示例项目/axum-todo-api>) — Axum 0.8 + Tokio 최소 REST API (`cargo check` 통과).
 
-## 4. 인덱스와 도서 목록 (00_索引)
+## 4. Java vs Go vs Rust 핵심 비교
+
+### 4.1 언어 특성, 동시성 및 생태계 비교
+
+| 항목 | Java (JDK 17 / 21+) | Go (Go 1.22+) | Rust (Edition 2021 / 2024) |
+|---|---|---|---|
+| **핵심 포지션** | 대규모 엔터프라이즈 비즈니스, 분산 미들웨어 및 빅데이터 | 클라우드 네이티브 인프라, 고동시성 마이크로서비스 | 제로 코스트 시스템 프로그래밍, 고성능 게이트웨이/스토리지 엔진 |
+| **추상화 및 다형성** | 단일 상속 + `interface`, 타입 소거 제네릭 | 구조체 임베딩(조합) + 암시적 `interface`, 제네릭(1.18+) | `struct` + 대수적 `enum` + `Trait`, **단형성화 제네릭(런타임 비용 0)** |
+| **Null 및 에러 처리** | `null` + `try / catch / finally` 예외 | `nil` + 명시적 `(val, err)` 반환 + `panic / recover` | **`null` 없음**, `Option<T>` / `Result<T, E>` + `?` 컴파일 타임 강제 |
+| **동시성 모델** | OS 스레드 + 스레드 풀 + `JUC` + **가상 스레드(JDK 21+)** | **GMP 유저 스페이스 goroutine(2KB 동적 스택)** + `channel` | OS 스레드 + **`async/await`(Tokio)**, **`Send / Sync`로 데이터 레이스 원천 차단** |
+
+### 4.2 가비지 컬렉션(메모리 회수) 및 메모리 단편화 해결 원리 비교
+
+| 핵심 차원 | Java (세대별/리전 이동 압축 GC) | Go (비세대별·비이동 동시 GC) | Rust (컴파일 타임 소유권 + 선택적 프리미티브) |
+|---|---|---|---|
+| **회수 패러다임** | 런타임 **세대별/Region 추적 GC** (G1 / 세대별 ZGC) | **이스케이프 분석 스택 우선 할당** + **동시 삼색 마크-스윕** | **런타임 추적 GC 없음**; **OBRA / RAII**로 MIR에서 `Drop` 정적 삽입(`Rc/Arc`, EBR 선택) |
+| **배리어 및 정확도** | `OopMap` + Card Table/RSet; **CMS 증분 업데이트 / G1 SATB / ZGC 컬러 포인터 + 로드 배리어 자가 치유** | 비 GC 시 배리어 비활성; **하이브리드 라이트 배리어**로 스택 재스캔 STW 제거 | MIR **Drop Elaboration** + 조건부 이동 **Drop Flag** 즉시 해제; **배리어·객체 헤더 0** |
+| **STW 및 지연 시간** | G1 `약 10~200ms`; **세대별 ZGC `< 1ms`** | STW **`< 0.5ms`** (과도한 할당 시 **Mark Assist** 배압 지연 주의) | **`0 ms` (전역 STW 및 백그라운드 스캔 없음)**, 가장 예측 가능한 P999 |
+| **내부 단편화 제어** | 8B 객체 정렬, ZGC 다중 페이지 (G1 `Humongous` 꼬리 낭비 주의) | **67단계 Size Class** (`≤ 12.5%` 낭비 제한) + **Tiny Allocator** (`< 16B` `noscan` 패킹) | **`#[repr(Rust)]` 필드 자동 재배열** + **Niche 최적화** + 헤더 없는 연속 `Vec<T>` |
+| **외부 단편화 해결** | **[GC 시점 이동 압축]**: G1 리전 **Evacuation 복사**, ZGC **포워딩 테이블 + 로드 배리어 동시 재배치**로 `TLAB` 범프 할당 유지 | **[할당 시점 크기 격리]**: TCMalloc식 동일 크기 `mspan` 비트맵 슬롯 + `scan/noscan` 분리 + 기수 트리 **페이지 병합** 및 `madvise` 반환 | **[비이동 3중 방어선]**: ① 평탄한 연속 값 배열, ② **`jemalloc` / `mimalloc`** 페이지 격리·분할 프리리스트·`madvise`, ③ **`Arena/Bump`(`bumpalo`) 일괄 리셋** 및 **`Slab/SlotMap`** |
+
+## 5. 인덱스와 도서 목록 (00_索引)
 
 - [지식 베이스 인덱스](<00_索引/知识库索引.md>) — 저장소 파일 전체 개요(`.docx` 버전 포함).
 - [지식 베이스 목록.csv](<00_索引/知识库清单.csv>) — 파일별 전체 목록.

@@ -33,7 +33,27 @@
 - [Frameworks comuns de Rust e guia prático](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, estratificação e implantação.
 - [Projeto de exemplo axum-todo-api](<03_Rust/示例项目/axum-todo-api>) — API REST mínima com Axum 0.8 + Tokio (passa no `cargo check`).
 
-## 4. Índice e lista de livros (00_索引)
+## 4. Comparativo: Java vs Go vs Rust
+
+### 4.1 Recursos da linguagem, concorrência e ecossistema
+
+| Dimensão | Java (JDK 17 / 21+) | Go (Go 1.22+) | Rust (Edition 2021 / 2024) |
+|---|---|---|---|
+| **Foco principal** | Sistemas corporativos complexos, middlewares distribuídos e Big Data | Infraestrutura cloud-native, microsserviços de alta concorrência | Programação de sistemas de custo zero, gateways e motores de armazenamento |
+| **Abstração e tipos** | Herança simples + `interface`; genéricos com **type erasure** | Composição (embedding) + `interface` implícita; genéricos (1.18+) | `struct` + `enum` algébrico + `Trait`; **monomorfização sem custo em tempo de execução** |
+| **Nulos e erros** | `null` + exceções `try / catch / finally` | `nil` + retorno explícito `(val, err)` + `panic / recover` | **Sem `null`**; `Option<T>` e `Result<T, E>` + `?` exigidos na compilação |
+| **Concorrência** | Threads SO + pools + `JUC` + **Virtual Threads (JDK 21+)** | **Goroutines GMP (pilha dinâmica de 2KB)** + `channel` (CSP) | Threads SO + **`async/await` sem pilha (Tokio)**; **`Send / Sync` impede data races** |
+
+### 4.2 Coleta de lixo (GC) e mitigação de fragmentação de memória
+
+| Dimensão | Java (GC geracional/regional com compactação) | Go (GC concorrente não geracional e sem compactação) | Rust (Ownership em compilação + primitivas sob demanda) |
+|---|---|---|---|
+| **Paradigma de coleta** | **GC rastreador por gerações/regiões** (G1 / ZGC geracional) | **Análise de escape na pilha** + **mark-sweep tricolor concorrente** | **Sem GC rastreador**; **OBRA / RAII** insere `Drop` estaticamente no MIR (`Rc/Arc` e EBR sob demanda) |
+| **Barreiras e STW** | `OopMap` + Card Table; **CMS incremental / G1 SATB / ponteiros coloridos ZGC + barreira de leitura** (`< 1ms` ZGC) | **Barreira de escrita híbrida (Go 1.8+)** elimina re-scan de pilhas (`< 0.5ms` STW; **Mark Assist** sob pico) | **Drop Elaboration** + **Drop Flags**; **`0 ms` STW, zero barreiras e zero cabeçalhos** |
+| **Fragmentação interna** | Alinhamento de 8B, páginas dinâmicas ZGC (atenção a objetos `Humongous` no G1) | **67 Size Classes** (desperdício `≤ 12.5%`) + **Tiny Allocator** (`< 16B` `noscan`) | **Reordenação automática de campos `#[repr(Rust)]`** + **otimização Niche** + `Vec<T>` plano |
+| **Fragmentação externa** | **[Compactação no GC]**: **evacuação** entre regiões G1 e **realocação concorrente ZGC** com tabela de encaminhamento para `TLAB` | **[Isolamento por tamanho na alocação]**: `mspan` estilo TCMalloc + divisão `scan/noscan` + **coalescência de páginas** e `madvise` | **[Defesa em 3 camadas sem mover objetos]**: ① Vetores contíguos por valor; ② **`jemalloc` / `mimalloc`** + `madvise`; ③ **`Arena/Bump` (`bumpalo`)** e pools **`Slab/SlotMap`** |
+
+## 5. Índice e lista de livros (00_索引)
 
 - [Índice da base de conhecimento](<00_索引/知识库索引.md>) — visão geral completa dos arquivos do repositório (incluindo versões `.docx`).
 - [Inventário da base de conhecimento.csv](<00_索引/知识库清单.csv>) — inventário completo arquivo por arquivo.

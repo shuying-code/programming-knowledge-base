@@ -33,7 +33,27 @@
 - [Gängige Rust-Frameworks & Praxisleitfaden](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, Schichtenarchitektur & Deployment.
 - [Beispielprojekt axum-todo-api](<03_Rust/示例项目/axum-todo-api>) — minimale REST-API mit Axum 0.8 + Tokio (besteht `cargo check`).
 
-## 4. Index & Bücherliste (00_索引)
+## 4. Vergleich: Java vs Go vs Rust
+
+### 4.1 Sprachmerkmale, Nebenläufigkeit & Ökosystem
+
+| Dimension | Java (JDK 17 / 21+) | Go (Go 1.22+) | Rust (Edition 2021 / 2024) |
+|---|---|---|---|
+| **Einsatzgebiet** | Komplexe Unternehmenssysteme, verteilte Middleware & Big Data | Cloud-native Infrastruktur, hochparallele Microservices | Zero-Cost-Systemprogrammierung, Hochleistungs-Gateways & Storage-Engines |
+| **Abstraktion & Typen** | Klassenvererbung + `interface`, Generics per **Type Erasure** | Komposition (Struct-Embedding) + implizite `interface`, Generics (1.18+) | `struct` + algebraische `enum` + `Trait`, **Monomorphisierung ohne Laufzeitkosten** |
+| **Null & Fehlerbehandlung** | `null` + `try / catch / finally` Exceptions | `nil` + explizite `(val, err)`-Rückgaben + `panic / recover` | **Kein `null`**; `Option<T>` & `Result<T, E>` + `?` zur Compile-Zeit erzwungen |
+| **Nebenläufigkeit** | OS-Threads + Pools + `JUC` + **Virtual Threads (JDK 21+)** | **GMP-Goroutinen (2KB dynamischer Stack)** + `channel` (CSP) | OS-Threads + **stackloses `async/await` (Tokio)**; **`Send / Sync` verhindert Data Races statisch** |
+
+### 4.2 Garbage Collection & Strategien gegen Speicherfragmentierung
+
+| Dimension | Java (Generational/Region Moving GC) | Go (Nicht-generationaler, nicht-kompaktierender GC) | Rust (Compile-Time Ownership + Opt-in-Primitive) |
+|---|---|---|---|
+| **Speicherfreigabe** | **Generationaler/Region Tracing-GC** (G1 / Generational ZGC) | **Escape-Analyse auf den Stack** + **nebenläufiger Tri-Color Mark-Sweep** | **Kein Tracing-GC**; **OBRA / RAII** webt `Drop` statisch im MIR ein (`Rc/Arc` & EBR bei Bedarf) |
+| **Barrieren & STW** | `OopMap` + Card Table; **CMS Incremental / G1 SATB / ZGC Colored Pointers + Load Barrier** (`< 1ms` mit ZGC) | **Hybrid Write Barrier (Go 1.8+)** eliminiert Stack-Rescan (`< 0.5ms` STW; **Mark Assist** bei Lastspitzen) | MIR **Drop Elaboration** + **Drop Flags**; **`0 ms` STW, null Barrieren, keine Objekt-Header** |
+| **Interne Fragmentierung** | 8-Byte-Alignment, ZGC-Seitengrößen (G1 `Humongous`-Verschnitt beachten) | **67 Size Classes** (`≤ 12.5%` Verschnitt) + **Tiny Allocator** (`< 16B` `noscan`) | **`#[repr(Rust)]` Feld-Neuanordnung** gegen Padding + **Niche-Optimierung** + flaches `Vec<T>` |
+| **Externe Fragmentierung** | **[Kompaktierung beim GC]**: G1 **Evacuation-Kopieren**, ZGC **Forwarding Table + nebenläufige Relokation** für `TLAB`-Bump-Allocation | **[Größenisolierung bei Allokation]**: TCMalloc-artige `mspan`-Bitmaps + `scan/noscan`-Trennung + Radix-Tree-**Seitenverschmelzung** & `madvise` | **[3-Schichten-Abwehr ohne Verschieben]**: ① Kontinuierliche Wert-Arrays; ② **`jemalloc` / `mimalloc`** Paging & `madvise`; ③ **`Arena/Bump` (`bumpalo`)** & **`Slab/SlotMap`-Pools** |
+
+## 5. Index & Bücherliste (00_索引)
 
 - [Wissensdatenbank-Index](<00_索引/知识库索引.md>) — vollständige Übersicht der Repository-Dateien (inkl. `.docx`-Versionen).
 - [Wissensdatenbank-Inventar.csv](<00_索引/知识库清单.csv>) — vollständige dateiweise Inventarliste.

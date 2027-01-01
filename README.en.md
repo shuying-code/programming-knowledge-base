@@ -16,24 +16,55 @@
 
 ## 1. Java (01_Java)
 
-- [Java Knowledge Notes (curated)](<01_Java/Java知识笔记合集（整理版）.md>) — 14 chapters: basics & collections, JVM, concurrency, Spring, MySQL, Redis, Netty, computer networks, Linux, design patterns, data structures & algorithms, distributed microservices.
+- [Java Knowledge Notes (curated)](<01_Java/Java知识笔记合集（整理版）.md>) — 14 chapters: basics & collections, JVM (incl. deep GC internals & memory fragmentation), concurrency, Spring, MySQL, Redis, Netty, computer networks, Linux, design patterns, data structures & algorithms, distributed microservices.
 - [Java Interview Questions (curated)](<01_Java/Java面试题（精编版）.md>) — 12 chapters of high-frequency questions: Java basics, JVM, multithreading/thread pools/locks, MySQL, Redis, Spring, Spring Boot, RabbitMQ, DDD, Netty, microservices & distributed systems.
 - [Baidu Mind Maps](<01_Java/百度脑图/README.md>) — 21 mind maps merged into 3 volumes of outlines (with `.docx`); 21 raw `.km` files merged into a single `百度脑图思维导图合集.km`.
 
 ## 2. Go (02_Go)
 
-- [Go Knowledge Notes (curated)](<02_Go/Go知识笔记合集（整理版）.md>) — 17 chapters: syntax, Slice, Map, interface, Context, Channel, GMP scheduling, locks & synchronization, concurrency control, memory escape, GC, framework ecosystem & troubleshooting.
+- [Go Knowledge Notes (curated)](<02_Go/Go知识笔记合集（整理版）.md>) — 17 chapters: syntax, Slice, Map, interface, Context, Channel, GMP scheduling, locks & synchronization, concurrency control, memory allocator/fragmentation & escape analysis, GC internals, framework ecosystem & troubleshooting.
 - [Go Interview Questions (curated)](<02_Go/Go面试题（精编版）.md>) — 55 high-frequency Q&A + 7 coding problems.
 - [Go Common Frameworks & Practice Guide](<02_Go/Go常用框架与实战指南.md>) — net/http, Gin, Echo, GORM, go-zero, config/logging/DI, testing & pprof, concurrency patterns, deployment.
 
 ## 3. Rust (03_Rust)
 
-- [Rust Knowledge Notes (curated)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 chapters: toolchain, ownership, borrowing & lifetimes, type system, Trait, smart pointers, concurrency, async, modules & Cargo, Unsafe & macros.
+- [Rust Knowledge Notes (curated)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 chapters: toolchain, ownership, borrowing & lifetimes, type system, Trait, smart pointers, concurrency, async, modules & Cargo, Unsafe & macros, GC-free memory reclamation & fragmentation mitigation, Java/Go/Rust comparison.
 - [Rust Interview Questions (curated)](<03_Rust/Rust面试题（精编版）.md>) — 61 high-frequency Q&A + 7 coding problems.
 - [Rust Common Frameworks & Practice Guide](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, layering & deployment.
 - [axum-todo-api sample project](<03_Rust/示例项目/axum-todo-api>) — a minimal Axum 0.8 + Tokio REST API (passes `cargo check`).
 
-## 4. Index & Book List (00_索引)
+## 4. Java vs Go vs Rust Comparison
+
+### 4.1 Language Features, Concurrency & Ecosystem
+
+| Dimension | Java (JDK 17 / 21+) | Go (Go 1.22+) | Rust (Edition 2021 / 2024) |
+|---|---|---|---|
+| **Primary Sweet Spot** | Complex enterprise business domains, distributed middleware & big-data platforms | Cloud-native infrastructure, high-concurrency network microservices & fast delivery | Zero-cost systems programming, high-performance gateways/storage engines & safety-critical infra |
+| **Abstraction & Polymorphism** | Class inheritance + `interface`; generics via **type erasure** | Composition (struct embedding) + implicit `interface` (duck typing); generics (1.18+) | `struct` + algebraic `enum` + `Trait`; **compile-time monomorphized generics (zero runtime cost)** |
+| **Nulls & Error Handling** | `null` (NPE risk) + `try / catch / finally` exceptions | `nil` + explicit `(val, err)` returns + `panic / recover` | **No `null`**; compile-time exhaustive `Option<T>` & `Result<T, E>` + `?` propagation |
+| **Concurrency Model** | OS threads + thread pools + `JUC` locks + **Virtual Threads (JDK 21+)** | **GMP user-space goroutines (2KB growable stacks)** + `channel` (CSP) | OS threads + **stackless `async/await` (Tokio)**; **`Send / Sync` prevent data races at compile time** |
+| **Build Artifact & Startup** | JVM bytecode (high peak JIT throughput, larger footprint; optional GraalVM Native) | Fast builds, single static native binary, millisecond startup | LLVM-optimized native binary, zero runtime, minimal memory baseline (slower compile times) |
+| **Backend Ecosystem** | Spring Boot / Spring Cloud / Netty / MyBatis | Gin / go-zero / Hertz / Kitex / GORM | Tokio / Axum / Actix-web / Tonic / sqlx / Serde |
+
+### 4.2 Garbage Collection (Memory Reclamation) & Memory Fragmentation Principles
+
+| Core Dimension | Java (Generational/Region Moving GC) | Go (Non-Generational, Non-Moving Concurrent GC) | Rust (Compile-Time Ownership + Opt-In Primitives) |
+|---|---|---|---|
+| **Reclamation Paradigm** | Runtime **generational/region tracing GC** (G1 / Generational ZGC) | Compile-time **escape analysis to stack** + runtime **concurrent tri-color mark-sweep** | **No runtime tracing GC**; compile-time **OBRA / RAII** statically weaves `Drop` (`Rc/Arc` & EBR opt-in) |
+| **Barriers & Accuracy** | `OopMap` exact roots + Card Table/RSet; **CMS Incremental Update / G1 SATB / ZGC Colored Pointers + Load Barrier self-healing** | Write barrier off outside GC; **Go 1.8+ Hybrid Write Barrier** eliminates stack re-scan STW | MIR **Drop Elaboration** + stack **Drop Flags** for conditional moves; **zero read/write barriers, zero object headers** |
+| **STW & Tail Latency** | G1 `~10–200ms`; **Generational ZGC `< 1ms`** (heap-size independent) | STW **`< 0.5ms`** (high allocation rate triggers **Mark Assist** backpressure spikes) | **`0 ms` (no global STW or background sweeps)**; most deterministic P999 latency |
+| **Can Runtime Move Heap Objects?** | **Yes** (GC safely relocates live objects and updates/self-heals references) | **No** (heap objects stay pinned in place; only goroutine stacks copy on growth) | **Never** (native references `&T`, raw pointers & `Pin<P>` require stable addresses) |
+| **Internal Fragmentation Control** | 8-byte object alignment; ZGC multi-size pages; watch G1 `Humongous` tail waste | **67 Size Classes** cap rounding waste at `≤ 12.5%` + **Tiny Allocator** (`< 16B` `noscan` packing) | **`#[repr(Rust)]` automatic field reordering** eliminates padding + **Niche optimization** + headerless inline `Vec<T>` |
+| **External Fragmentation Strategy** | **[GC-Time Compaction]**: Young copying, G1 region **Evacuation**, and ZGC **Forwarding Table + Load Barrier Concurrent Relocation** preserve `TLAB` bump allocation | **[Allocation-Time Size Isolation]**: TCMalloc-style `mcache → mcentral → mheap` equal-slot `mspan` bitmaps + `scan/noscan` split + radix-tree **page coalescing** & `madvise` | **[3-Layer Non-Moving Defense]**: ① Flat contiguous value arrays; ② **`jemalloc` / `mimalloc`** paged size-classes, sharded free-lists & `madvise`; ③ **`Arena/Bump` (`bumpalo`) bulk reset** & **`Slab/SlotMap` pools** |
+| **Residual Pitfalls** | G1 contiguous `Humongous` region exhaustion causing Full GC; unremoved `ThreadLocal` | **Page retention fragmentation** (`HeapInuse >> HeapAlloc`) when few long-lived objects pin many `mspan`s | Linux `glibc ptmalloc2` holding RSS under Tokio cross-thread drops (solved via `jemalloc`/`mimalloc`); `Rc/Arc` cycles (`Weak`/`SlotMap`) |
+
+### 4.3 Core Engineering Trade-offs
+
+- **Java**: Trades memory headroom and runtime barriers for maximum complex-domain productivity and high throughput via moving compaction — enable **Generational ZGC (JDK 21+)** for ultra-low latency (see [Java Notes](<01_Java/Java知识笔记合集（整理版）.md>)).
+- **Go**: Trades moving compaction for stack-first escape analysis + TCMalloc size-class allocation and sub-millisecond concurrent GC — use pointer-free `[]byte` (`noscan`) caches, `sync.Pool`, and `GOMEMLIMIT` in production (see [Go Notes](<02_Go/Go知识笔记合集（整理版）.md>)).
+- **Rust**: Trades compile-time ownership/lifetime discipline for zero GC pauses, minimal memory footprint, and predictable performance — ideal for data-plane proxies, storage engines, and latency-critical hot paths (see [Rust Notes](<03_Rust/Rust知识笔记合集（整理版）.md>)).
+
+## 5. Index & Book List (00_索引)
 
 - [User Manual](<00_索引/用户操作手册.md>) — how to browse the repo, read the three formats, follow a learning path, import Baidu mind maps, run the sample project, and FAQ.
 - [Knowledge Base Index](<00_索引/知识库索引.md>) — full overview of repository files (including `.docx` versions).
