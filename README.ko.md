@@ -23,13 +23,13 @@
 ## 2. Go (02_Go)
 
 - [Go 지식 노트 모음(정리판)](<02_Go/Go知识笔记合集（整理版）.md>) — 17장: 문법, Slice, Map, 인터페이스, Context, Channel, GMP 스케줄링, 락과 동기화, 동시성 제어, 메모리 이스케이프, GC, 프레임워크 생태계와 문제 해결.
-- [Go 면접 질문(정선판)](<02_Go/Go面试题（精编版）.md>) — 빈출 Q&A 55개 + 코드 문제 7개.
+- [Go 면접 질문(정선판)](<02_Go/Go面试题（精编版）.md>) — 빈출 Q&A 56개 + 코드 문제 7개.
 - [Go 자주 쓰는 프레임워크와 실전 가이드](<02_Go/Go常用框架与实战指南.md>) — net/http, Gin, Echo, GORM, go-zero, 설정/로깅/DI, 테스트와 pprof, 동시성 패턴, 배포.
 
 ## 3. Rust (03_Rust)
 
 - [Rust 지식 노트 모음(정리판)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18장: 툴체인, 소유권, 차용과 라이프타임, 타입 시스템, Trait, 스마트 포인터, 동시성, 비동기, 모듈과 Cargo, Unsafe와 매크로.
-- [Rust 면접 질문(정선판)](<03_Rust/Rust面试题（精编版）.md>) — 빈출 Q&A 61개 + 코드 문제 7개.
+- [Rust 면접 질문(정선판)](<03_Rust/Rust面试题（精编版）.md>) — 빈출 Q&A 62개 + 코드 문제 7개.
 - [Rust 자주 쓰는 프레임워크와 실전 가이드](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, 계층화와 배포.
 - [axum-todo-api 예제 프로젝트](<03_Rust/示例项目/axum-todo-api>) — Axum 0.8 + Tokio 최소 REST API (`cargo check` 통과).
 
@@ -53,6 +53,15 @@
 | **STW 및 지연 시간** | G1 `약 10~200ms`; **세대별 ZGC `< 1ms`** | STW **`< 0.5ms`** (과도한 할당 시 **Mark Assist** 배압 지연 주의) | **`0 ms` (전역 STW 및 백그라운드 스캔 없음)**, 가장 예측 가능한 P999 |
 | **내부 단편화 제어** | 8B 객체 정렬, ZGC 다중 페이지 (G1 `Humongous` 꼬리 낭비 주의) | **67단계 Size Class** (`≤ 12.5%` 낭비 제한) + **Tiny Allocator** (`< 16B` `noscan` 패킹) | **`#[repr(Rust)]` 필드 자동 재배열** + **Niche 최적화** + 헤더 없는 연속 `Vec<T>` |
 | **외부 단편화 해결** | **[GC 시점 이동 압축]**: G1 리전 **Evacuation 복사**, ZGC **포워딩 테이블 + 로드 배리어 동시 재배치**로 `TLAB` 범프 할당 유지 | **[할당 시점 크기 격리]**: TCMalloc식 동일 크기 `mspan` 비트맵 슬롯 + `scan/noscan` 분리 + 기수 트리 **페이지 병합** 및 `madvise` 반환 | **[비이동 3중 방어선]**: ① 평탄한 연속 값 배열, ② **`jemalloc` / `mimalloc`** 페이지 격리·분할 프리리스트·`madvise`, ③ **`Arena/Bump`(`bumpalo`) 일괄 리셋** 및 **`Slab/SlotMap`** |
+
+### 4.3 버전별 GC 및 메모리 단편화 해결 진화 과정
+
+| 단계 | Java (JDK 6/7 → JDK 25+) | Go (Go 1.0 → Go 1.25+) | Rust (Rust 1.0 → Edition 2024+) |
+|---|---|---|---|
+| **초기 기반기** | **JDK 6~7**: Parallel STW 압축, CMS 프리리스트 외부 단편화, JDK 7 문자열 상수 풀 힙 이동 | **Go 1.0~1.4**: 1.3 동시 스윕 + **연속 스택 전환**, 1.4 **100% 정확식 GC**로 오판 페이지 잔류 제거 | **Rust 1.0~1.27**: 1.12~1.13 **MIR로 Drop Flag 스택 분리** + 필드 자동 재배열, **기본 `jemalloc` 내장** |
+| **아키텍처 전환기** | **JDK 8~10**: 8 **Metaspace** 도입, **9 G1 기본화**, **10 G1 병렬 Full GC**로 대용량 단편화 복구 가속 | **Go 1.5~1.11**: 1.5 **동시 삼색 GC** + 비트맵 `mspan`, **1.8 하이브리드 배리어**(`< 1ms`), **1.11 64MB 희소 `heapArena`** | **Rust 1.28~1.39 (Edition 2018)**: **1.32 기본 할당기를 OS `System`(`ptmalloc2`)으로 전환**(`jemalloc/mimalloc` 수동 교체 표준화), **NLL**, `Pin`+`async` |
+| **성숙 정밀기** | **JDK 11~17**: 11 **ZGC 동시 재배치**, 14 **CMS 제거**, **16/17 ZGC `< 1ms` + 제자리 압축** & **JEP 387 버디 할당기로 Metaspace 단편화 해결** | **Go 1.12~1.19**: **1.14 기수 트리 페이지 할당기**(빠른 페이지 병합), **1.16 `MADV_DONTNEED`**, **1.19 `GOMEMLIMIT`** | **Rust 1.40~1.69 (Edition 2021)**: `HashMap` **SwissTable** 전환, 클로저 필드 단위 캡처 조기 `drop`, `Future` 슬롯 재사용 |
+| **최신 프런티어** | **JDK 21~25+**: **21 세대별 ZGC**(23 기본·24 단일 세대 제거), G1 **512MB Region** & **22 Region Pinning**, **24/25 컴팩트 객체 헤더(12~16B→8B)** | **Go 1.20~1.25+**: 1.21 **2MB THP 대페이지 정렬**, **1.24 SwissTable `map` 오버플로 버킷 단편화 제거** + `weak.Pointer` / `AddCleanup` | **Rust 1.70~1.85+ (Edition 2024)**: `OnceLock/LazyLock`, **Edition 2024** `async` 클로저·`RPIT use<..>`·`if let` `Drop` 범위 축소, 로컬 Arena 할당기 |
 
 ## 5. 인덱스와 도서 목록 (00_索引)
 

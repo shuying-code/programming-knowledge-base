@@ -112,6 +112,12 @@
   - **G1 碎片盲区追问（Humongous 大对象）**：超过 `0.5 × RegionSize` 的大对象直接占用连续 Humongous Region，不参与常规疏散复制，既会产生最后一个 Region 未占满的**内部碎片**，也会因找不到**物理连续**的多个空闲 Region 而产生 **Region 级外部碎片**触发 Full GC（解法：调大 `-XX:G1HeapRegionSize`、拆分大对象或切换 ZGC）。
   - **ZGC（并发转移 + 转发表 + 指针自愈）**：唯一在几乎零 STW 下完成**并发压缩去碎片**的路线——把碎片页选入重定位集并在堆外建**转发表（Forwarding Table）**，后台并发复制存活对象后**立即释放原物理页**；业务线程若读到旧地址，由**读屏障**查转发表定位新对象并 CAS 自愈原指针，兼顾 `< 1ms` 停顿与零外部碎片。
 
+- **Q：从 JDK 8、JDK 11、JDK 17 到 JDK 21/25，Java 的 GC 与内存碎片处理有哪些关键版本演进？**
+  - **JDK 8**：默认 Parallel（STW 滑动整理）；移除永久代引入 **Metaspace**（但早期块分配器不支持灵活合并，高频动态类加载易出元空间碎片）；低延迟常用 CMS（Mark-Sweep 空闲列表外部碎片严重）。
+  - **JDK 9 ~ 11**：**JDK 9 G1 成默认**（Region 局部复制疏散消除普通外部碎片，但保留 `Humongous` 大对象碎片盲区）；**JDK 10（JEP 307）补齐 G1 多线程并行 Full GC** 加速碎片兜底压缩；**JDK 11 实验引入初代 ZGC** 开启并发转移去碎片。
+  - **JDK 14 ~ 17**：**JDK 14 彻底移除 CMS**；JDK 15 ZGC/Shenandoah 转正；**JDK 16/17 两大突破**——① ZGC 并发栈扫描实现 **`< 1ms` 停顿 + 内存吃紧时原地压缩（In-place Relocation）**；② **JEP 387 弹性元空间**引入**伙伴分配器（Buddy Allocator）**彻底根治 JDK 8 元空间碎片并主动归还 OS。
+  - **JDK 21 ~ 25+**：**JDK 21 引入分代 ZGC**（JDK 23 设为默认、JDK 24 移除单代模式），年轻代 2MB Small Page 高频并发转移，内存开销骤降且吞吐大涨；G1 支持最高 **512MB 超大 Region**（缓解 Humongous 碎片）与 **JDK 22 Region Pinning（JEP 423）**；**JDK 24/25 Project Lilliput（JEP 450/519）将对象头从 12~16B 压至 8B**，从根源大幅削减内部碎片。
+
 ---
 
 ## 三、多线程、线程池与锁

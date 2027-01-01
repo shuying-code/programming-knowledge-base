@@ -23,13 +23,13 @@
 ## 二、Go（02_Go）
 
 - [Go 知识笔记合集（整理版）](<02_Go/Go知识笔记合集（整理版）.md>) — 17 章：语法、Slice、Map、接口、Context、Channel、GMP 调度、锁与同步、并发控制、内存分配/碎片治理与逃逸分析、GC 底层原理、框架生态与排查。
-- [Go 面试题（精编版）](<02_Go/Go面试题（精编版）.md>) — 55 道高频问答 + 7 道代码题。
+- [Go 面试题（精编版）](<02_Go/Go面试题（精编版）.md>) — 56 道高频问答 + 7 道代码题。
 - [Go 常用框架与实战指南](<02_Go/Go常用框架与实战指南.md>) — net/http、Gin、Echo、GORM、go-zero、配置/日志/DI、测试与 pprof、并发模式、部署。
 
 ## 三、Rust（03_Rust）
 
 - [Rust 知识笔记合集（整理版）](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 章：工具链、所有权、借用与生命周期、类型系统、Trait、智能指针、并发、异步、模块与 Cargo、Unsafe 与宏、无 GC 内存回收与内存碎片治理、与 Java/Go 全景对比。
-- [Rust 面试题（精编版）](<03_Rust/Rust面试题（精编版）.md>) — 61 道高频问答 + 7 道代码题。
+- [Rust 面试题（精编版）](<03_Rust/Rust面试题（精编版）.md>) — 62 道高频问答 + 7 道代码题。
 - [Rust 常用框架与实战指南](<03_Rust/Rust常用框架与实战指南.md>) — Tokio、Axum 0.8、Actix-web 4、sqlx、serde、tracing、tower-http、分层与部署。
 - [axum-todo-api 示例项目](<03_Rust/示例项目/axum-todo-api>) — Axum 0.8 + Tokio 最小 REST API（已通过 `cargo check`）。
 
@@ -59,7 +59,16 @@
 | **外部碎片治理核心思路** | **【回收期主动搬移紧缩】**：新生代复制、G1 Region 间**复制疏散（Evacuation）**、ZGC **转发表 + 读屏障并发转移**合并连续空闲区，支撑 `TLAB + 指针碰撞` | **【分配期 TCMalloc 规格隔离】**：`mcache → mcentral → mheap` 同规格 `mspan` 等大位图槽复用（零夹缝碎片）+ `scan/noscan` 隔离 + 整块清空后基数树**物理页合并**与 `madvise` 归还 OS | **【不可移动下的三层防线】**：① 扁平连续值数组减少离散小堆块；② 替换 **`jemalloc` / `mimalloc`**（分页规格隔离、每页分片空闲链与按页 `madvise` 归还）；③ **`Arena/Bump`（`bumpalo`）请求级整块重置**与 **`Slab/SlotMap` 槽池复用** |
 | **典型碎片/内存死角** | G1 连续 `Humongous Region`（`≥ 0.5 Region`）外部碎片触发 Full GC；`ThreadLocal` 未清理泄漏 | 突发流量混入少量长寿小对象钉死 `mspan` 造成**页级驻留碎片（`HeapInuse >> HeapAlloc`）** | Linux 默认 `ptmalloc2` 在 Tokio 跨线程释放下非堆顶空洞锁死 RSS（换 `jemalloc`/`mimalloc` 即解）；`Rc/Arc` 循环引用（用 `Weak` 或 `SlotMap`） |
 
-### 4.3 核心工程折中与选型建议
+### 4.3 各版本演进关键里程碑对比（GC 与内存碎片处理方案演进）
+
+| 演进阶段 | Java（JDK 6/7 → JDK 25+） | Go（Go 1.0 → Go 1.25+） | Rust（Rust 1.0 → Edition 2024+） |
+|---|---|---|---|
+| **早期奠基期** | **JDK 6~7**：默认 Parallel（STW 稠密前缀滑动压缩）；低延迟用 **CMS（Mark-Sweep 空闲列表外部碎片严重）**；JDK 7 字符串常量池入堆减轻永久代碎片 | **Go 1.0~1.4**：全程 STW → 1.3 并发清扫 + **连续栈取代分段栈**消除栈碎片；1.4 实现 **100% 精确式 GC** 根除整数误判指针钉死内存页 | **Rust 1.0~1.27**：词法生命周期 RAII；1.12~1.13 引入 **MIR 将 Drop Flag 从结构体内剥离至栈帧** + `#[repr(Rust)]` 字段自动对齐重排；Linux/macOS **默认内置 `jemalloc`** |
+| **架构转折期** | **JDK 8~10**：JDK 8 **Metaspace** 替代永久代（早期块分配器易出元空间碎片）；**JDK 9 G1 成默认**（Region 局部复制疏散）；**JDK 10 补齐 G1 并行 Full GC** 兜底大对象碎片 | **Go 1.5~1.11**：1.5 **并发三色标记** + `allocBits` 位图取代空闲链；**1.8 混合写屏障**免栈重扫进入亚毫秒；**1.11 64MB 稀疏 `heapArena`** 根治虚拟地址外部碎片 | **Rust 1.28~1.39（Edition 2018）**：1.28 开放 `#[global_allocator]`；**1.32 默认分配器从 `jemalloc` 切换为 OS `System`（Linux `ptmalloc2`）**，催生高并发服务手动换回 `jemalloc/mimalloc` 规范；**NLL** 减少冗余 `.clone()` 碎片；`Pin` + `async` 确立单一内联状态机与不可移动堆模型 |
+| **成熟精细期** | **JDK 11~17**：11 实验引入 **ZGC 并发转移去碎片**；12~13 G1/ZGC 支持主动向 OS 归还空闲物理页；**14 彻底移除 CMS**；**16/17 ZGC `< 1ms` + 原地压缩**，且 **JEP 387 弹性元空间引入伙伴分配器（Buddy Allocator）**根治元空间碎片 | **Go 1.12~1.19**：**1.14 基数树页分配器**（P 本地 `pageCache` + 极速相邻页合并）与信号异步抢占；**1.16 Linux 默认 `MADV_DONTNEED`** 即时回落容器 RSS；1.18 平滑切片扩容；**1.19 `GOMEMLIMIT`** 联动 Scavenger 防容器 OOM | **Rust 1.40~1.69（Edition 2021）**：标准库 `HashMap` 换装连续紧凑 **SwissTable（`hashbrown`）** 消灭链式桶碎片；闭包**字段级精细捕获**使未用大字段提前 `drop`；编译器实现 `Future` 状态机跨 `.await` 槽位复用与深度 Niche 优化 |
+| **现代前沿期** | **JDK 21~25+**：**JDK 21 引入分代 ZGC**（23 默认、24 移除单代）大幅降低内存冗余并保持零碎片；G1 支持 **512MB 超大 Region** 缓解 `Humongous` 碎片及 **22 Region Pinning**；**24/25 紧凑对象头（JEP 450/519，12~16B→8B）**从根源削减内部碎片 | **Go 1.20~1.25+**：1.21 **Linux 2MB 透明大页（THP）边界对齐**防大页内部膨胀碎片；**1.24 内置 SwissTable `map` 彻底消灭 `overflow bucket` 溢出桶碎片**，并新增 `weak.Pointer` 与 `runtime.AddCleanup`；1.25+ 推进页面感知小对象批量扫描 | **Rust 1.70~1.85+（Edition 2024）**：`OnceLock/LazyLock` 静态内联省去 `Box`；**Edition 2024** 原生 `async` 闭包、`RPIT use<..>` 与紧缩 `if let` `Drop` 作用域消除被迫堆包装与驻留；`bumpalo` 等局部 `Allocator` API 支持容器级请求 Arena 零外部碎片回收 |
+
+### 4.4 核心工程折中与选型建议
 
 - **Java（以空间与运行时屏障换取复杂业务生产力与动态紧缩吞吐）**：适合复杂领域建模（DDD）、强事务与大规模企业业务系统；大内存低延迟场景推荐直接启用 **JDK 21+ 分代 ZGC**（深入原理见 [Java 知识笔记 · 2.4~2.5 节](<01_Java/Java知识笔记合集（整理版）.md>)）。
 - **Go（以编译期逃逸栈前置 + TCMalloc 分级分配换取极简并发与亚毫秒非移动 GC）**：适合云原生基础设施、API 网关与高并发 I/O 微服务；海量本地缓存建议采用 `[]byte` 无指针（`noscan`）结构配合 `sync.Pool` 与 `GOMEMLIMIT` 规避驻留碎片与辅助标记毛刺（深入原理见 [Go 知识笔记 · 第 12~13 章](<02_Go/Go知识笔记合集（整理版）.md>)）。

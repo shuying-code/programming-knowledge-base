@@ -23,13 +23,13 @@
 ## 二、Go（02_Go）
 
 - [Go 知識筆記合集（整理版）](<02_Go/Go知识笔记合集（整理版）.md>) — 17 章：語法、Slice、Map、介面、Context、Channel、GMP 排程、鎖與同步、並發控制、記憶體配置/碎片治理與逃逸分析、GC 底層原理、框架生態與排查。
-- [Go 面試題（精編版）](<02_Go/Go面试题（精编版）.md>) — 55 道高頻問答 + 7 道程式題。
+- [Go 面試題（精編版）](<02_Go/Go面试题（精编版）.md>) — 56 道高頻問答 + 7 道程式題。
 - [Go 常用框架與實戰指南](<02_Go/Go常用框架与实战指南.md>) — net/http、Gin、Echo、GORM、go-zero、設定/日誌/DI、測試與 pprof、並發模式、部署。
 
 ## 三、Rust（03_Rust）
 
 - [Rust 知識筆記合集（整理版）](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 章：工具鏈、所有權、借用與生命週期、型別系統、Trait、智慧指標、並發、非同步、模組與 Cargo、Unsafe 與巨集、無 GC 記憶體回收與碎片治理、與 Java/Go 全景對比。
-- [Rust 面試題（精編版）](<03_Rust/Rust面试题（精编版）.md>) — 61 道高頻問答 + 7 道程式題。
+- [Rust 面試題（精編版）](<03_Rust/Rust面试题（精编版）.md>) — 62 道高頻問答 + 7 道程式題。
 - [Rust 常用框架與實戰指南](<03_Rust/Rust常用框架与实战指南.md>) — Tokio、Axum 0.8、Actix-web 4、sqlx、serde、tracing、tower-http、分層與部署。
 - [axum-todo-api 範例專案](<03_Rust/示例项目/axum-todo-api>) — Axum 0.8 + Tokio 最小 REST API（已通過 `cargo check`）。
 
@@ -57,7 +57,16 @@
 | **內部碎片控制** | 64 位元預設 8B 對齊；ZGC 三級動態頁；需注意 G1 `Humongous` 尾塊浪費 | **67 級 Size Class** 控制取整浪費 `≤ 12.5%` + **Tiny Allocator** 微物件拼裝 | **`#[repr(Rust)]` 欄位自動重排**消除 Padding + **Niche 空指標優化** + `Vec<T>` 無標頭連續內聯 |
 | **外部碎片治理思路** | **【回收期主動搬移緊縮】**：新生代複製、G1 Region **複製疏散**、ZGC **轉發表 + 讀屏障並發轉移**，支撐 `TLAB + 指標碰撞` | **【配置期 TCMalloc 規格隔離】**：同規格 `mspan` 等大位圖槽重用 + `scan/noscan` 隔離 + 全空頁基數樹**物理頁合併**與 `madvise` 歸還 OS | **【不可移動下的三層防線】**：① 扁平連續值陣列；② 替換 **`jemalloc` / `mimalloc`** 分頁歸還；③ **`Arena/Bump`（`bumpalo`）整塊重置**與 **`Slab/SlotMap` 槽池重用** |
 
-### 4.3 核心工程折衷與選型建議
+### 4.3 各版本演進關鍵里程碑對比（GC 與記憶體碎片處理方案）
+
+| 演進階段 | Java（JDK 6/7 → JDK 25+） | Go（Go 1.0 → Go 1.25+） | Rust（Rust 1.0 → Edition 2024+） |
+|---|---|---|---|
+| **早期奠基期** | **JDK 6~7**：預設 Parallel 滑動壓縮；**CMS 空閒串列外部碎片嚴重**；JDK 7 字串常數池入堆積 | **Go 1.0~1.4**：1.3 並發清掃 + **連續堆疊取代分段堆疊**；1.4 **全精確式 GC** 根除整數誤判指標駐留 | **Rust 1.0~1.27**：1.12~1.13 **MIR 將 Drop Flag 移至堆疊幀** + 欄位自動重排；Linux/macOS **預設內建 `jemalloc`** |
+| **架構轉折期** | **JDK 8~10**：JDK 8 **Metaspace**（早期易出元空間碎片）；**JDK 9 G1 成預設**；**JDK 10 G1 並行 Full GC** | **Go 1.5~1.11**：1.5 **並發三色標記** + 位圖槽；**1.8 混合寫屏障**進入亞毫秒；**1.11 64MB 稀疏 `heapArena`** 根治虛擬位址碎片 | **Rust 1.28~1.39（Edition 2018）**：**1.32 預設配置器切為 OS `System`（`ptmalloc2`）**，高並發需手動換回 `jemalloc/mimalloc`；**NLL** 減少 `.clone()` 碎片；`Pin` + `async` 單一內聯狀態機 |
+| **成熟精細期** | **JDK 11~17**：11 引入 **ZGC 並發轉移去碎片**；12~13 支援歸還實體頁；**14 移除 CMS**；**16/17 ZGC `< 1ms` + 原地壓縮 + JEP 387 夥伴配置器根治元空間碎片** | **Go 1.12~1.19**：**1.14 基數樹頁配置器**加速頁合併 + 訊號非同步搶佔；**1.16 `MADV_DONTNEED`** 即時降 RSS；**1.19 `GOMEMLIMIT`** 防容器 OOM | **Rust 1.40~1.69（Edition 2021）**：`HashMap` 換裝連續 **SwissTable** 消滅桶碎片；閉包欄位級精細捕獲提前 `drop`；`Future` 跨 `.await` 槽位重用 |
+| **現代前沿期** | **JDK 21~25+**：**21 分代 ZGC**（23 預設、24 移除單代）；G1 支援 **512MB Region** 與 **22 Region Pinning**；**24/25 緊湊物件標頭（12~16B→8B）**大幅削減內部碎片 | **Go 1.20~1.25+**：1.21 **2MB 透明大頁 THP 對齊**防大頁內部碎片；**1.24 內建 SwissTable `map` 消滅溢出桶碎片** + `weak.Pointer` / `AddCleanup`；1.25+ 頁面局部性掃描 | **Rust 1.70~1.85+（Edition 2024）**：`OnceLock/LazyLock` 內聯；**Edition 2024** 原生 `async` 閉包、`RPIT use<..>` 與緊縮 `if let` `Drop` 作用域；`bumpalo` 局部 `Allocator` 零碎片回收 |
+
+### 4.4 核心工程折衷與選型建議
 
 - **Java**：以空間與執行期屏障換取最高複雜業務生產力與動態緊縮高吞吐，大堆積低延遲推薦 **JDK 21+ 分代 ZGC**（詳見 [Java 知識筆記](<01_Java/Java知识笔记合集（整理版）.md>)）。
 - **Go**：以編譯期逃逸堆疊前置 + TCMalloc 分級配置換取極簡並發與亞毫秒非移動 GC，大容量快取建議用 `[]byte` `noscan` 結構配合 `sync.Pool` 與 `GOMEMLIMIT`（詳見 [Go 知識筆記](<02_Go/Go知识笔记合集（整理版）.md>)）。

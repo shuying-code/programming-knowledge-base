@@ -254,6 +254,12 @@ package（一个 `Cargo.toml`）含一个或多个 crate；crate 是编译单元
 - **Go** 走 **「编译期逃逸栈前置 + 分配期规格隔离」** 路线：非分代非压缩并发三色标记 + 混合写屏障保亚毫秒 STW，不移动对象，靠 TCMalloc 67 级 Size Class 同规格 `mspan` 位图复用与页合并前置抑制碎片；
 - **Rust** 走 **「编译期静态确定析构 + 三层零压缩防碎片」** 路线：编译期所有权/生命周期确定性插入 `Drop` 实现零 STW 零 GC 开销，靠连续值布局字段重排、`jemalloc`/`mimalloc` 分页归还与业务层 Arena/Slab 池化在不移动对象的前提下根治碎片。
 
+**Q62. Rust 不同版本与 Edition（从 1.0、1.32 到 Edition 2018 / 2021 / 2024）在内存回收与内存碎片治理上有哪些重要变化？**
+1）**Rust 1.12 ~ 1.13（MIR 重构）**：把早期藏在结构体内部的动态 Drop Flag 剥离到函数栈帧上，配合默认 `#[repr(Rust)]` 字段自动对齐重排消除结构体内部碎片。
+2）**Rust 1.28 ~ 1.32（默认分配器重大切换）**：1.28 稳定 `#[global_allocator]`；**1.32 将 Linux/macOS 默认全局分配器从内置 `jemalloc` 切换为 OS `System`（Linux `glibc ptmalloc2`）** 以减小二进制体积——这也是 1.32 之后 Linux 高并发 Tokio 服务需手动配回 `tikv-jemallocator` 或 `mimalloc` 来防止跨线程释放产生外部碎片与 RSS 虚高的历史根源。
+3）**Edition 2018 & 1.36 ~ 1.39**：**NLL（非词法生命周期）**让借用提前在最后使用处结束，减少为绕过借用检查被迫 `.clone()` 的临时堆碎片；1.36 `HashMap` 换用紧凑连续的 **SwissTable（`hashbrown`）** 消灭链式桶碎片；1.39 `async/await` 将整条异步调用链折叠为单一内联状态机，配合 `Pin` 确立不可移动堆模型。
+4）**Edition 2021 ~ Edition 2024（Rust 1.85+）**：Edition 2021 闭包按字段精细捕获让未捕获大字段提前 `drop`，编译器实现 `Future` 状态机跨 `.await` 局部变量槽位复用；`OnceLock`/`LazyLock` 静态内联消除多余 `Box`；**Edition 2024** 引入原生 `async` 闭包、`RPIT use<..>` 精确捕获及更紧缩的 `if let` 临时变量 `Drop` 作用域，配合 `bumpalo` 局部 `Allocator` API 实现请求级容器零外部碎片回收。
+
 ---
 
 ## 十二、代码题（能否编译 / 输出）

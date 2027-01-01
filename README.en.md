@@ -23,13 +23,13 @@
 ## 2. Go (02_Go)
 
 - [Go Knowledge Notes (curated)](<02_Go/Go知识笔记合集（整理版）.md>) — 17 chapters: syntax, Slice, Map, interface, Context, Channel, GMP scheduling, locks & synchronization, concurrency control, memory allocator/fragmentation & escape analysis, GC internals, framework ecosystem & troubleshooting.
-- [Go Interview Questions (curated)](<02_Go/Go面试题（精编版）.md>) — 55 high-frequency Q&A + 7 coding problems.
+- [Go Interview Questions (curated)](<02_Go/Go面试题（精编版）.md>) — 56 high-frequency Q&A + 7 coding problems.
 - [Go Common Frameworks & Practice Guide](<02_Go/Go常用框架与实战指南.md>) — net/http, Gin, Echo, GORM, go-zero, config/logging/DI, testing & pprof, concurrency patterns, deployment.
 
 ## 3. Rust (03_Rust)
 
 - [Rust Knowledge Notes (curated)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 chapters: toolchain, ownership, borrowing & lifetimes, type system, Trait, smart pointers, concurrency, async, modules & Cargo, Unsafe & macros, GC-free memory reclamation & fragmentation mitigation, Java/Go/Rust comparison.
-- [Rust Interview Questions (curated)](<03_Rust/Rust面试题（精编版）.md>) — 61 high-frequency Q&A + 7 coding problems.
+- [Rust Interview Questions (curated)](<03_Rust/Rust面试题（精编版）.md>) — 62 high-frequency Q&A + 7 coding problems.
 - [Rust Common Frameworks & Practice Guide](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, layering & deployment.
 - [axum-todo-api sample project](<03_Rust/示例项目/axum-todo-api>) — a minimal Axum 0.8 + Tokio REST API (passes `cargo check`).
 
@@ -58,7 +58,16 @@
 | **External Fragmentation Strategy** | **[GC-Time Compaction]**: Young copying, G1 region **Evacuation**, and ZGC **Forwarding Table + Load Barrier Concurrent Relocation** preserve `TLAB` bump allocation | **[Allocation-Time Size Isolation]**: TCMalloc-style `mcache → mcentral → mheap` equal-slot `mspan` bitmaps + `scan/noscan` split + radix-tree **page coalescing** & `madvise` | **[3-Layer Non-Moving Defense]**: ① Flat contiguous value arrays; ② **`jemalloc` / `mimalloc`** paged size-classes, sharded free-lists & `madvise`; ③ **`Arena/Bump` (`bumpalo`) bulk reset** & **`Slab/SlotMap` pools** |
 | **Residual Pitfalls** | G1 contiguous `Humongous` region exhaustion causing Full GC; unremoved `ThreadLocal` | **Page retention fragmentation** (`HeapInuse >> HeapAlloc`) when few long-lived objects pin many `mspan`s | Linux `glibc ptmalloc2` holding RSS under Tokio cross-thread drops (solved via `jemalloc`/`mimalloc`); `Rc/Arc` cycles (`Weak`/`SlotMap`) |
 
-### 4.3 Core Engineering Trade-offs
+### 4.3 Version-by-Version Evolution of GC & Fragmentation Handling
+
+| Era | Java (JDK 6/7 → JDK 25+) | Go (Go 1.0 → Go 1.25+) | Rust (Rust 1.0 → Edition 2024+) |
+|---|---|---|---|
+| **Foundational Era** | **JDK 6–7**: Default Parallel (STW dense-prefix compaction); **CMS suffered severe free-list external fragmentation**; JDK 7 moved String Pool to heap | **Go 1.0–1.4**: STW mark-sweep → 1.3 concurrent sweep + **contiguous stacks replacing segmented stacks**; 1.4 **100% Exact GC** eliminated false-pointer page retention | **Rust 1.0–1.27**: Lexical lifetimes; 1.12–1.13 **MIR moved Drop Flags out of structs onto the stack** + `#[repr(Rust)]` field reordering; **bundled `jemalloc` by default** on Linux/macOS |
+| **Architectural Pivot** | **JDK 8–10**: JDK 8 **Metaspace** (prone to chunk fragmentation under dynamic classloaders); **JDK 9 G1 default** (Region evacuation); **JDK 10 G1 Parallel Full GC (JEP 307)** | **Go 1.5–1.11**: 1.5 **concurrent tri-color GC** + bitmap `mspan`s; **1.8 Hybrid Write Barrier** (`< 1ms` STW); **1.11 sparse 64MB `heapArena`s** fixed virtual-address fragmentation | **Rust 1.28–1.39 (Edition 2018)**: 1.28 stabilized `#[global_allocator]`; **1.32 switched default allocator from `jemalloc` to OS `System` (`ptmalloc2`)**, making explicit `jemalloc/mimalloc` standard for servers; **NLL** cut defensive `.clone()` churn; `Pin` + `async` inline state machines |
+| **Maturity & Precision** | **JDK 11–17**: 11 introduced **ZGC concurrent relocation**; 12–13 G1/ZGC memory uncommit to OS; **14 removed CMS**; **16/17 ZGC `< 1ms` + in-place compaction** & **JEP 387 Elastic Metaspace Buddy Allocator** curing Metaspace fragmentation | **Go 1.12–1.19**: **1.14 Radix-Tree Page Allocator** (lock-free `pageCache` + fast page coalescing) & signal preemption; **1.16 Linux `MADV_DONTNEED`**; **1.19 `GOMEMLIMIT`** + proactive Scavenger | **Rust 1.40–1.69 (Edition 2021)**: `HashMap` adopted flat **SwissTable (`hashbrown`)**; **disjoint closure capture** drops unused large fields earlier; `Future` cross-`.await` slot reuse & deep Niche optimizations |
+| **Modern Frontier** | **JDK 21–25+**: **21 Generational ZGC** (default in 23, single-gen removed in 24); G1 **up to 512MB Regions** & **22 Region Pinning (JEP 423)**; **24/25 Compact Object Headers (JEP 450/519: 12–16B → 8B)** slashing internal fragmentation | **Go 1.20–1.25+**: 1.21 **2MB THP hugepage-aligned scavenging**; **1.24 built-in SwissTable `map` eliminating overflow-bucket fragmentation** + `weak.Pointer` & `runtime.AddCleanup`; 1.25+ page-aware small-object scanning | **Rust 1.70–1.85+ (Edition 2024)**: `OnceLock/LazyLock` inline storage; **Edition 2024** native `async` closures, `RPIT use<..>` & tighter `if let` `Drop` scopes; local `Allocator` API (`bumpalo` arena-backed containers) |
+
+### 4.4 Core Engineering Trade-offs
 
 - **Java**: Trades memory headroom and runtime barriers for maximum complex-domain productivity and high throughput via moving compaction — enable **Generational ZGC (JDK 21+)** for ultra-low latency (see [Java Notes](<01_Java/Java知识笔记合集（整理版）.md>)).
 - **Go**: Trades moving compaction for stack-first escape analysis + TCMalloc size-class allocation and sub-millisecond concurrent GC — use pointer-free `[]byte` (`noscan`) caches, `sync.Pool`, and `GOMEMLIMIT` in production (see [Go Notes](<02_Go/Go知识笔记合集（整理版）.md>)).

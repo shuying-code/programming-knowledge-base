@@ -631,6 +631,20 @@ static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 ---
 
+### 16.3 不同 Rust 版本与 Edition 的内存回收及内存碎片处理演进（Rust 1.0 → Edition 2024+）【补充】
+
+虽然 Rust 始终坚持「无运行时追踪 GC」的顶层契约，但其**编译器析构机制、结构体/协程内存布局以及默认全局堆分配器**在不同版本中经历了多次深刻影响内存碎片与驻留水位的重大演进：
+
+| 版本 / Edition 阶段 | 内存回收（Drop / 生命周期）关键演进 | 内存分配器与内存碎片治理的核心变化 |
+|---|---|---|
+| **Rust 1.0 ~ 1.27**<br>（Edition 2015 时期） | • 确立编译期所有权 + 词法作用域生命周期（Lexical Lifetimes）+ RAII。<br>• **Rust 1.12~1.13 引入 MIR 析构展开**：将早期隐藏塞在结构体内部的 **Drop Flag 彻底剥离移至函数栈帧**！ | • **消除结构体 Drop Flag 内部碎片**，并在默认 `#[repr(Rust)]` 中开启**结构体字段自动对齐重排（Field Reordering）**。<br>• **默认内置 `jemalloc`**：Linux / macOS 二进制目标开箱默认静态链接 `jemalloc`，天生具备低碎片特性，但导致最小二进制体积较大。 |
+| **Rust 1.28 ~ 1.32**<br>（分配器架构分水岭） | • 稳定 `GlobalAlloc` trait 与 `#[global_allocator]`（1.28），开放用户态全局内存管理。 | • **【关键转折：Rust 1.32 默认分配器切换为 OS `System`】**：为缩减二进制体积与提升 C FFI 兼容性，官方移除默认内置的 `jemalloc`，Linux 下改走系统 `glibc ptmalloc2`（Alpine 走 `musl`）。<br>• **直接运维影响**：自 1.32 起，Linux 高并发多线程服务开始暴露出 `ptmalloc2` 跨线程释放的外部碎片与非堆顶空洞锁死 RSS 问题，**生产手动显式配置 `tikv-jemallocator` 或 `mimalloc` 自此成为高并发标配**！ |
+| **Rust 1.31 ~ 1.39**<br>（Edition 2018 & Async） | • **Edition 2018 引入 NLL（非词法生命周期）**：借用存活期精确缩短至最后一次使用点，大对象可更早原位 `drop`。<br>• **1.33 `Pin<P>` + 1.39 `async/await`**：确立不可移动自引用状态机模型。 | • **减少防御性 `.clone()` 堆碎片**：NLL 消除了大量假性借用冲突，开发者无需再为讨好编译器频繁克隆临时堆对象。<br>• **单次扁平异步分配**：不同于 Go 每协程独立 2KB 堆栈，Rust 将整条 `async` 调用链编译折叠为**单个扁平状态机枚举**（子 `.await` 内联零额外堆分配），但也由 `Pin` 永久锁定了「堆对象不可移动压缩」的边界。 |
+| **Rust 1.40 ~ 1.69**<br>（Edition 2021 深化期） | • **Edition 2021 闭包不相交字段捕获（Disjoint Capture）**：闭包仅捕获实际使用的 `s.field` 而非整个结构体 `s`，允许其余大字段提前移走立即析构。<br>• `crossbeam-epoch`（EBR）与 `Arc` 内存序优化成熟。 | • **跨层 Niche 优化与 `Future` 状态机槽位复用**：编译器自动让不同 `.await` 阶段互不重叠的局部变量**共享状态机内同一段字节偏移**，大幅压降异步任务体积与内部填充空洞。<br>• 标准库 `HashMap` 换装 **Google SwissTable（`hashbrown`，1.36+ 持续优化）**：单块连续控制字节 + 槽位数组，彻底消除传统链式哈希桶碎片。 |
+| **Rust 1.70 ~ 1.85+**<br>（Edition 2024 现代期） | • **Edition 2024（Rust 1.85+）**：① 全新 `RPIT` 精确捕获语法 `use<..>` 与原生 **`async` 闭包（`async \|\| {}`）**；② 收紧 `if let` 与尾表达式临时变量 **`Drop` 作用域顺序**，避免锁守卫与临时大缓冲意外延长驻留。 | • **`OnceLock` / `LazyLock`（1.70/1.80）入驻标准库**：全局延迟初始化直接静态内联，省去额外 `Box` 指针间接堆块。<br>• **消除被迫 `Box::pin` / `Arc` 碎片**：Edition 2024 异步闭包可直接借用外部上下文，减少为凑 `'static` 被迫包装的短命堆分配。<br>• **局部区域分配器（`Allocator` API 生态）**：`bumpalo` 等支持 `Vec::new_in(&arena)` / `Box::new_in(&arena)`，使标准容器按请求生命周期直接走 **Arena 指针碰撞整块零碎片回收**。 |
+
+---
+
 ## 十七、与 Java / Go 的对比
 
 ### 17.1 语言综合特性对比

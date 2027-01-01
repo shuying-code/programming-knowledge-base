@@ -273,6 +273,24 @@
      3. **读屏障拦截与指针自愈（Load Barrier + Self-Healing）**：若业务线程在 GC 线程之前或之后通过未更新的旧引用访问已选入重定位集的对象，**读屏障**检测到指针颜色非 `Remapped`，自动查转发表（若对象尚未搬移则协助当场复制），拿到新地址后立即用 **CAS 将原引用槽位覆写为新地址并打上 `Remapped` 标记**——后续任何线程再读该引用直接走几纳秒的无分支快路径！
      4. **跨周期捎带清理转发表**：到下一轮 GC 的并发标记遍历全堆时，顺带把所有残余未访问过的旧引用全部自愈更新，安全销毁上一轮的转发表，实现**零外部碎片 + 亚毫秒 STW + 空闲物理页主动归还 OS（`-XX:ZUncommitDelay`）**。
 
+#### 4）不同 JDK 版本的垃圾回收与内存碎片处理方案演进（JDK 6/7 → JDK 25+）【补充】
+
+| JDK 版本阶段 | 默认收集器与关键 GC 演进 | 内存碎片处理方案的核心变化与里程碑 |
+|---|---|---|
+| **JDK 6 ~ JDK 7** | Server 默认 **Parallel Scavenge + Parallel Old**；低延迟手动配 **ParNew + CMS**；JDK 7u4 G1 初次商用 | • **永久代瘦身**：JDK 7 将字符串常量池与静态变量移入 Java 堆，缓解 PermGen 碎片与 OOM。<br>• **老年代两条路线分化**：Parallel Old 走 **STW 稠密前缀（Dense Prefix）滑动整理**无碎片；CMS 走 **Mark-Sweep 多级空闲列表**，靠 `-XX:CMSFullGCsBeforeCompaction` 定期或 `Concurrent Mode Failure` 被动回退单线程 `Serial Old` 全堆压缩。 |
+| **JDK 8 LTS** | 默认仍为 **Parallel**；G1 补齐**并发类卸载（8u40）**与**字符串去重（8u20）**走向成熟 | • **移除永久代、引入元空间（Metaspace）**：移至本地内存，按 ClassLoader 分配多规格 `Metachunk`。<br>• **【版本碎片隐患】**：JDK 8 元空间空闲块绑定加载器且跨规格切分/合并能力弱，高频反射/动态类加载易产生 **Metaspace 内存碎片**。 |
+| **JDK 9 ~ JDK 10** | **JDK 9 G1 转正为默认收集器**，CMS 标记废弃 | • **堆级去碎片范式切换**：默认从整堆连续分代切换为 **G1 Region（1~32MB）+ 局部复制疏散（Evacuation）**。<br>• **JDK 10（JEP 307 G1 并行 Full GC）**：修复了 JDK 9 G1 因 `Humongous` 大对象外部碎片退化为 Full GC 时仍是单线程整理的短板，改为多线程并行滑动压缩。 |
+| **JDK 11 LTS** | 实验引入 **初代 ZGC（JEP 333）** 与 **Epsilon（JEP 318，仅分配不回收）** | • **并发转移去碎片破局**：ZGC 利用多重内存映射着色指针 + 读屏障 + 堆外转发表，按 Small(2MB)/Medium(32MB)/Large($N\times 2\text{MB}$) 三级动态页**并发转移压缩**，旧页迁空即刻复用（注：JDK 11 初代 ZGC 尚不支持向 OS 归还空闲物理页）。 |
+| **JDK 12 ~ JDK 15** | 引入 **Shenandoah（JDK 12）**；**JDK 14 彻底移除 CMS**；**JDK 15 ZGC/Shenandoah 双双转正** | • **物理内存弹性归还 OS**：G1（JDK 12 JEP 346）与 ZGC（JDK 13 JEP 351 `-XX:ZUncommitDelay`）先后支持主动解除闲置页物理映射降低容器 RSS。<br>• **消除转发指针内部开销**：JDK 13 Shenandoah 改用读屏障（LRB）取代 Brooks Pointer，省去每对象 8B 额外头开销；JDK 14 终结 CMS 空闲列表碎片历史。 |
+| **JDK 16 ~ JDK 17 LTS** | **ZGC 并发栈扫描（JEP 376）**将 STW 压入 **`< 1ms` 亚毫秒级** | • **JEP 387 弹性元空间（Elastic Metaspace，JDK 16）**：引入类似 Linux 内核的**伙伴分配器（Buddy Allocator）**，按 $2^n$ 切分与自动合并空闲块并按需 uncommit，**彻底根治 JDK 8 元空间碎片**！<br>• **ZGC 原地压缩（In-place Relocation）**：堆极度吃紧无空白页可复制时，支持在原 ZPage 内原地滑动压缩，防止退化失败。 |
+| **JDK 18 ~ JDK 21 LTS** | **JDK 21 引入分代 ZGC（JEP 439，`-XX:+ZGenerational`）** | • **分代 ZGC 重构**：废弃多重内存映射，改用无多重映射读写屏障；年轻代 2MB Small ZPage 高频并发复制清空，内存冗余降低最高 75%、吞吐提升 10%~40%，保持 `< 1ms` 零外部碎片。<br>• **G1 超大 Region（最高 512MB，JDK 18+）**：允许调大 Region 容纳 16MB+ 对象，显著缓解大堆下的 **`Humongous` 巨型对象内外部碎片**；同时大幅瘦身 RSet。 |
+| **JDK 22 ~ JDK 25+** | **JDK 23 默认分代 ZGC**；**JDK 24 移除单代 ZGC** 并引入分代 Shenandoah | • **JDK 22 G1 Region Pinning（JEP 423）**：JNI 临界区不再阻塞整堆 GC，仅钉住单个 Region，其余 Region 照常复制疏散去碎片。<br>• **JDK 24/25 紧凑对象头（Project Lilliput，JEP 450/519）**：64 位对象头从 **12~16B 压缩至 8B**（`+XX:+UseCompactObjectHeaders`），对象总体积缩减 10%~20%，**从根源大幅削减对象头与对齐 Padding 内部碎片**！ |
+
+- **生产跨版本选型与碎片避坑指南**：
+  - **存量 JDK 8 系统**：慎用已淘汰的 CMS（长周期运行必遇空闲列表碎片），8GB 以下优先默认 Parallel，8~32GB 切 G1 并监控反射类加载防 Metaspace 碎片。
+  - **JDK 17 LTS 主力系统**：常规微服务直接用默认 G1（若有大量数 MB 大数组，显式调大 `-XX:G1HeapRegionSize=16m/32m` 防 Humongous 碎片）；16GB+ 大堆或 P99 敏感服务开启 `-XX:+UseZGC`。
+  - **JDK 21 LTS / JDK 25 LTS 新建系统**：低延迟与大内存场景首选**分代 ZGC**（JDK 21 加 `-XX:+ZGenerational`，JDK 23+ 默认），并在 JDK 24/25+ 评估开启紧凑对象头进一步压降内存基线。
+
 ---
 
 ### 2.6 Compressed Oops / 其他优化参数【补充】

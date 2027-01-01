@@ -23,13 +23,13 @@
 ## 2. Go (02_Go)
 
 - [Anotações de Go (organizadas)](<02_Go/Go知识笔记合集（整理版）.md>) — 17 capítulos: sintaxe, Slice, Map, interfaces, Context, Channel, escalonamento GMP, locks e sincronização, controle de concorrência, escape de memória, GC, ecossistema de frameworks e diagnóstico.
-- [Perguntas de entrevista de Go (seleção)](<02_Go/Go面试题（精编版）.md>) — 55 perguntas e respostas frequentes + 7 problemas de código.
+- [Perguntas de entrevista de Go (seleção)](<02_Go/Go面试题（精编版）.md>) — 56 perguntas e respostas frequentes + 7 problemas de código.
 - [Frameworks comuns de Go e guia prático](<02_Go/Go常用框架与实战指南.md>) — net/http, Gin, Echo, GORM, go-zero, configuração/logging/DI, testes e pprof, padrões de concorrência, implantação.
 
 ## 3. Rust (03_Rust)
 
 - [Anotações de Rust (organizadas)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 capítulos: toolchain, ownership, empréstimos e lifetimes, sistema de tipos, Trait, ponteiros inteligentes, concorrência, assíncrono, módulos e Cargo, Unsafe e macros.
-- [Perguntas de entrevista de Rust (seleção)](<03_Rust/Rust面试题（精编版）.md>) — 61 perguntas e respostas frequentes + 7 problemas de código.
+- [Perguntas de entrevista de Rust (seleção)](<03_Rust/Rust面试题（精编版）.md>) — 62 perguntas e respostas frequentes + 7 problemas de código.
 - [Frameworks comuns de Rust e guia prático](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, estratificação e implantação.
 - [Projeto de exemplo axum-todo-api](<03_Rust/示例项目/axum-todo-api>) — API REST mínima com Axum 0.8 + Tokio (passa no `cargo check`).
 
@@ -52,6 +52,15 @@
 | **Barreiras e STW** | `OopMap` + Card Table; **CMS incremental / G1 SATB / ponteiros coloridos ZGC + barreira de leitura** (`< 1ms` ZGC) | **Barreira de escrita híbrida (Go 1.8+)** elimina re-scan de pilhas (`< 0.5ms` STW; **Mark Assist** sob pico) | **Drop Elaboration** + **Drop Flags**; **`0 ms` STW, zero barreiras e zero cabeçalhos** |
 | **Fragmentação interna** | Alinhamento de 8B, páginas dinâmicas ZGC (atenção a objetos `Humongous` no G1) | **67 Size Classes** (desperdício `≤ 12.5%`) + **Tiny Allocator** (`< 16B` `noscan`) | **Reordenação automática de campos `#[repr(Rust)]`** + **otimização Niche** + `Vec<T>` plano |
 | **Fragmentação externa** | **[Compactação no GC]**: **evacuação** entre regiões G1 e **realocação concorrente ZGC** com tabela de encaminhamento para `TLAB` | **[Isolamento por tamanho na alocação]**: `mspan` estilo TCMalloc + divisão `scan/noscan` + **coalescência de páginas** e `madvise` | **[Defesa em 3 camadas sem mover objetos]**: ① Vetores contíguos por valor; ② **`jemalloc` / `mimalloc`** + `madvise`; ③ **`Arena/Bump` (`bumpalo`)** e pools **`Slab/SlotMap`** |
+
+### 4.3 Evolução por versão: GC e tratamento de fragmentação
+
+| Fase | Java (JDK 6/7 → JDK 25+) | Go (Go 1.0 → Go 1.25+) | Rust (Rust 1.0 → Edition 2024+) |
+|---|---|---|---|
+| **Base inicial** | **JDK 6–7**: Parallel STW; severa fragmentação externa em free-lists do CMS; String Pool no heap no JDK 7 | **Go 1.0–1.4**: 1.3 sweep concorrente + **pilhas contíguas**; 1.4 **GC 100% exato** | **Rust 1.0–1.27**: 1.12–1.13 **MIR move Drop Flags para a pilha** + reordenação de campos; **`jemalloc` embutido por padrão** |
+| **Virada arquitetural** | **JDK 8–10**: 8 **Metaspace**; **9 G1 padrão**; **10 Full GC paralelo no G1 (JEP 307)** | **Go 1.5–1.11**: 1.5 **GC tricolor** + bitmaps; **1.8 barreira híbrida** (`< 1ms`); **1.11 `heapArena` esparso de 64MB** | **Rust 1.28–1.39 (Edition 2018)**: **1.32 troca para alocador `System` (`ptmalloc2`)** → `jemalloc/mimalloc` explícito em produção; **NLL**; `Pin` + `async` |
+| **Maturidade** | **JDK 11–17**: 11 **realocação ZGC**; 14 **remove CMS**; **16/17 ZGC `< 1ms` + compactação in-place** e **JEP 387 Buddy Allocator no Metaspace** | **Go 1.12–1.19**: **1.14 alocador de páginas Radix-Tree**; **1.16 `MADV_DONTNEED`**; **1.19 `GOMEMLIMIT`** | **Rust 1.40–1.69 (Edition 2021)**: **SwissTable (`hashbrown`)**; captura disjunta em closures; reúso de slots em `Future` |
+| **Fronteira atual** | **JDK 21–25+**: **21 ZGC geracional** (padrão no 23); G1 até **512MB** e **22 Region Pinning**; **24/25 cabeçalhos compactos (12–16B → 8B)** | **Go 1.20–1.25+**: 1.21 **alinhamento THP 2MB**; **1.24 `map` SwissTable sem overflow buckets** + `weak.Pointer` / `AddCleanup` | **Rust 1.70–1.85+ (Edition 2024)**: `OnceLock/LazyLock`; **Edition 2024** closures `async`, `RPIT use<..>`, escopo `Drop` mais estrito e Arenas locais |
 
 ## 5. Índice e lista de livros (00_索引)
 
