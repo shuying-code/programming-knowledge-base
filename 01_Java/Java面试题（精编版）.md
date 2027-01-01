@@ -7,7 +7,7 @@
 ## 目录
 
 1. Java 基础（集合 / 异常 / 字符串）
-2. JVM（运行时数据区 / 垃圾回收 / 调优）
+2. JVM（运行时数据区 / 垃圾回收原理 / 内存碎片 / 调优）
 3. 多线程、线程池与锁
 4. MySQL
 5. Redis
@@ -90,7 +90,27 @@
 
 - 具体问题具体分析：低延迟、高吞吐、低内存占用三者通常「三选二」。
 - 内存溢出：调大 `-Xmx`/`-Xms` 或优化代码；内存泄漏：用工具（jmap/jstack/MAT/arthas）定位泄漏代码。
-- 【补充】常用参数：`-Xms/-Xmx` 堆、`-Xmn` 新生代、`-Xss` 栈、`-XX:MetaspaceSize`、`-XX:+UseG1GC`、`-XX:+HeapDumpOnOutOfMemoryError`。
+- 【补充】常用参数：`-Xms/-Xmx` 堆、`-Xmn` 新生代、`-Xss` 栈、`-XX:MetaspaceSize`、`-XX:+UseG1GC`、`-XX:+UseZGC`（JDK 23+ 默认分代 ZGC，JDK 21~22 加 `-XX:+ZGenerational`）、`-XX:+HeapDumpOnOutOfMemoryError`。
+
+### 2.5 GC 底层原理与内存碎片高频追问【补充】
+
+- **Q：并发三色标记下为什么会出现「漏标（对象丢失）」？CMS、G1、ZGC 各自如何解决？**
+  - **漏标充要双条件**：① 赋值器插入了从**黑色对象到白色对象**的新引用；② 赋值器删除了所有从**灰色对象到该白色对象**的直接/间接引用。破坏其一即可防止漏标。
+  - **CMS（增量更新 Incremental Update，破坏条件①）**：通过**写后屏障**拦截黑色对象新增对白色对象的引用，记录该黑色对象并在 Remark（STW）阶段将其变灰重新深度扫描；缺点是需重扫黑对象引用链，Remark 可能较慢。
+  - **G1 / Shenandoah（原始快照 SATB，破坏条件②）**：通过**写前屏障**在引用被覆盖删除前，把**旧引用的白色对象**放入 `SATBMarkQueue` 置灰（假定其在 GC 起始快照中存活）；Remark 无需重扫黑对象，停顿更短且稳定，代价是本轮可能多产生少量浮动垃圾。
+  - **ZGC（着色指针 + 读屏障 Load Barrier）**：应用线程从堆读取引用时触发读屏障检查指针颜色位，慢路径完成标记/重映射并通过 CAS **指针自愈（Self-Healing）**，配合分代 ZGC（JDK 21+）读写屏障同时实现并发标记与并发转移。
+
+- **Q：什么是 OopMap、Safepoint（安全点）和 Card Table（卡表）？**
+  - **OopMap**：JIT 编译与类加载时生成的栈/寄存器/对象偏移映射表，使 HotSpot 能**准确识别指针**（准确式 GC），从而安全移动对象并修改引用地址。
+  - **Safepoint**：仅在方法调用、循环回边、异常跳转处生成 OopMap 并插入轮询页（Polling Page）检查指令，所有用户线程跑到 Safepoint 停下后才能开始根节点枚举。**追问坑点**：`int` 有界可数循环（Counted Loop）在旧版 JDK 默认省略回边 Safepoint，若单轮循环耗时久会拖慢所有线程进入 GC（TTSP 飙高）。
+  - **Card Table（卡表）**：记忆集（RSet）的字节数组实现，每个字节对应 512B 堆卡页；老年代对象字段通过**写后屏障**产生跨代引用时将对应卡字节标脏，Minor GC 只需扫脏卡而无需全扫老年代（高并发下可开 `-XX:+UseCondCardMark` 避免卡表 Cache Line 伪共享）。
+
+- **Q：JVM 中的内存碎片是如何产生的？CMS、G1、ZGC 解决内存碎片的思路有何本质不同？**
+  - **成因区分**：**内部碎片**来自对象 8 字节对齐填充（Padding）、TLAB 尾块与 Region 尾部空余；**外部碎片**来自非移动式回收（标记-清除）释放不连续对象后留下的离散空洞，导致无法使用 TLAB 指针碰撞（退化为空闲列表 Free List），且在大数组/晋升分配时即使总空闲内存充足也会分配失败触发 Full GC。
+  - **CMS（被动兜底）**：并发清除不移动对象，靠多级空闲列表分配；碎片严重触发 `Concurrent Mode Failure` 时被迫退化为单线程 `Serial Old` 做漫长 STW 滑动整理。
+  - **G1（Region 化整为零 + 局部复制疏散）**：将堆切分为等大 Region（1~32MB），回收 CSet 时把多个碎片 Region 中的存活对象**复制（Evacuation）**到空白新 Region 后整块释放原 Region（**整体似标记-整理，局部为复制算法**），消除了普通对象的外部碎片。
+  - **G1 碎片盲区追问（Humongous 大对象）**：超过 `0.5 × RegionSize` 的大对象直接占用连续 Humongous Region，不参与常规疏散复制，既会产生最后一个 Region 未占满的**内部碎片**，也会因找不到**物理连续**的多个空闲 Region 而产生 **Region 级外部碎片**触发 Full GC（解法：调大 `-XX:G1HeapRegionSize`、拆分大对象或切换 ZGC）。
+  - **ZGC（并发转移 + 转发表 + 指针自愈）**：唯一在几乎零 STW 下完成**并发压缩去碎片**的路线——把碎片页选入重定位集并在堆外建**转发表（Forwarding Table）**，后台并发复制存活对象后**立即释放原物理页**；业务线程若读到旧地址，由**读屏障**查转发表定位新对象并 CAS 自愈原指针，兼顾 `< 1ms` 停顿与零外部碎片。
 
 ---
 
@@ -362,6 +382,7 @@
 ### 补充
 - 集合扩容（ArrayList 1.5 倍 / HashMap 2 倍）、fail-fast、equals/hashCode。
 - JVM 堆分代比例 8:1:1、默认收集器随 JDK 版本变化、常用调优参数。
+- 【2027-01 补充】三色标记漏标双条件（CMS 增量更新 vs G1 SATB vs ZGC 读屏障自愈）、OopMap/Safepoint/卡表底层机制、内外部内存碎片成因及 CMS/G1（含 Humongous 大对象碎片）/ZGC 去碎片原理高频追问。
 - 线程池 7 参数与执行流程、拒绝策略、AQS、并发工具类、CompletableFuture。
 - MySQL 覆盖索引/回表/索引失效、redo/undo/binlog 分工、隔离级别对照表。
 - Redis 8 种淘汰策略、混合持久化、缓存一致性方案。

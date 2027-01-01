@@ -4,7 +4,7 @@
 
 > A personal, backend-oriented knowledge base organized around three tracks: **Java / Go / Rust**. The content is mainly **Markdown documents** (each with a matching Word `.docx`), plus Baidu mind maps and sample projects. Book PDFs are not included in the repository for size and copyright reasons (see the [Book List](<00_索引/书籍清单.md>)).
 >
-> Compiled on: 2026-11-01
+> Compiled on: 2027-01-01
 
 ## Quick Navigation
 
@@ -23,13 +23,13 @@
 ## 2. Go (02_Go)
 
 - [Go Knowledge Notes (curated)](<02_Go/Go知识笔记合集（整理版）.md>) — 17 chapters: syntax, Slice, Map, interface, Context, Channel, GMP scheduling, locks & synchronization, concurrency control, memory escape, GC, framework ecosystem & troubleshooting.
-- [Go Interview Questions (curated)](<02_Go/Go面试题（精编版）.md>) — 49 high-frequency Q&A + 7 coding problems.
+- [Go Interview Questions (curated)](<02_Go/Go面试题（精编版）.md>) — 55 high-frequency Q&A + 7 coding problems.
 - [Go Common Frameworks & Practice Guide](<02_Go/Go常用框架与实战指南.md>) — net/http, Gin, Echo, GORM, go-zero, config/logging/DI, testing & pprof, concurrency patterns, deployment.
 
 ## 3. Rust (03_Rust)
 
-- [Rust Knowledge Notes (curated)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 17 chapters: toolchain, ownership, borrowing & lifetimes, type system, Trait, smart pointers, concurrency, async, modules & Cargo, Unsafe & macros.
-- [Rust Interview Questions (curated)](<03_Rust/Rust面试题（精编版）.md>) — 55 high-frequency Q&A + 7 coding problems.
+- [Rust Knowledge Notes (curated)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 chapters: toolchain, ownership, borrowing & lifetimes, type system, Trait, smart pointers, concurrency, async, modules & Cargo, Unsafe & macros.
+- [Rust Interview Questions (curated)](<03_Rust/Rust面试题（精编版）.md>) — 61 high-frequency Q&A + 7 coding problems.
 - [Rust Common Frameworks & Practice Guide](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, layering & deployment.
 - [axum-todo-api sample project](<03_Rust/示例项目/axum-todo-api>) — a minimal Axum 0.8 + Tokio REST API (passes `cargo check`).
 
@@ -83,4 +83,4 @@ This repository is for personal study and exchange only; book copyrights belong 
 
 ---
 
-_Last updated: 2026-11-01_
+_Last updated: 2027-01-01_

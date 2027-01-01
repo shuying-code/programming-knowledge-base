@@ -4,7 +4,7 @@
 
 > 面向后端开发的个人知识库，按 **Java / Go / Rust** 三大方向整理。内容以 **Markdown 文档**为主（每份附同名 Word `.docx`），并包含百度脑图思维导图与示例项目；书籍 PDF 因体积与版权原因不随仓库提供（见 [书籍清单](<00_索引/书籍清单.md>)）。
 >
-> 整理日期：2026-11-01
+> 整理日期：2027-01-01
 
 ## 快速导航
 
@@ -23,13 +23,13 @@
 ## 二、Go（02_Go）
 
 - [Go 知识笔记合集（整理版）](<02_Go/Go知识笔记合集（整理版）.md>) — 17 章：语法、Slice、Map、接口、Context、Channel、GMP 调度、锁与同步、并发控制、内存逃逸、GC、框架生态与排查。
-- [Go 面试题（精编版）](<02_Go/Go面试题（精编版）.md>) — 49 道高频问答 + 7 道代码题。
+- [Go 面试题（精编版）](<02_Go/Go面试题（精编版）.md>) — 55 道高频问答 + 7 道代码题。
 - [Go 常用框架与实战指南](<02_Go/Go常用框架与实战指南.md>) — net/http、Gin、Echo、GORM、go-zero、配置/日志/DI、测试与 pprof、并发模式、部署。
 
 ## 三、Rust（03_Rust）
 
-- [Rust 知识笔记合集（整理版）](<03_Rust/Rust知识笔记合集（整理版）.md>) — 17 章：工具链、所有权、借用与生命周期、类型系统、Trait、智能指针、并发、异步、模块与 Cargo、Unsafe 与宏。
-- [Rust 面试题（精编版）](<03_Rust/Rust面试题（精编版）.md>) — 55 道高频问答 + 7 道代码题。
+- [Rust 知识笔记合集（整理版）](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 章：工具链、所有权、借用与生命周期、类型系统、Trait、智能指针、并发、异步、模块与 Cargo、Unsafe 与宏。
+- [Rust 面试题（精编版）](<03_Rust/Rust面试题（精编版）.md>) — 61 道高频问答 + 7 道代码题。
 - [Rust 常用框架与实战指南](<03_Rust/Rust常用框架与实战指南.md>) — Tokio、Axum 0.8、Actix-web 4、sqlx、serde、tracing、tower-http、分层与部署。
 - [axum-todo-api 示例项目](<03_Rust/示例项目/axum-todo-api>) — Axum 0.8 + Tokio 最小 REST API（已通过 `cargo check`）。
 
@@ -83,4 +83,4 @@ programming-knowledge-base/
 
 ---
 
-_最后整理：2026-11-01_
+_最后整理：2027-01-01_

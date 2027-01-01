@@ -4,8 +4,8 @@ Java 学习资料整理。本方向收录整理后的 Markdown 笔记（附同�
 
 ## 文档
 
-- [Java 知识笔记合集（整理版）](<Java知识笔记合集（整理版）.md>) — 14 章：基础与集合、JVM、并发编程、Spring、MySQL、Redis、Netty、计算机网络、Linux、设计模式、数据结构与算法、分布式微服务等。
-- [Java 面试题（精编版）](<Java面试题（精编版）.md>) — 12 章高频面试题：Java 基础、JVM、多线程/线程池/锁、MySQL、Redis、Spring、Spring Boot、RabbitMQ、DDD、Netty、微服务与分布式。
+- [Java 知识笔记合集（整理版）](<Java知识笔记合集（整理版）.md>) — 14 章：基础与集合、JVM（含垃圾回收底层原理与内存碎片治理）、并发编程、Spring、MySQL、Redis、Netty、计算机网络、Linux、设计模式、数据结构与算法、分布式微服务等。
+- [Java 面试题（精编版）](<Java面试题（精编版）.md>) — 12 章高频面试题：Java 基础、JVM（含三色标记/屏障与内存碎片深度追问）、多线程/线程池/锁、MySQL、Redis、Spring、Spring Boot、RabbitMQ、DDD、Netty、微服务与分布式。
 
 ## 百度脑图
 

@@ -4,7 +4,7 @@
 
 > Une base de connaissances personnelle orientée backend, organisée en trois axes : **Java / Go / Rust**. Le contenu est principalement constitué de **documents Markdown** (chacun accompagné d'un `.docx` Word du même nom), ainsi que de cartes mentales Baidu et de projets d'exemple. Les PDF de livres ne sont pas inclus dans le dépôt pour des raisons de taille et de droits d'auteur (voir la [Liste des livres](<00_索引/书籍清单.md>)).
 >
-> Date de compilation : 2026-11-01
+> Date de compilation : 2027-01-01
 
 ## Navigation rapide
 
@@ -23,13 +23,13 @@
 ## 2. Go (02_Go)
 
 - [Notes Go (organisées)](<02_Go/Go知识笔记合集（整理版）.md>) — 17 chapitres : syntaxe, Slice, Map, interfaces, Context, Channel, ordonnancement GMP, verrous et synchronisation, contrôle de concurrence, échappement mémoire, GC, écosystème de frameworks et diagnostic.
-- [Questions d'entretien Go (sélection)](<02_Go/Go面试题（精编版）.md>) — 49 questions-réponses fréquentes + 7 problèmes de code.
+- [Questions d'entretien Go (sélection)](<02_Go/Go面试题（精编版）.md>) — 55 questions-réponses fréquentes + 7 problèmes de code.
 - [Frameworks courants Go et guide pratique](<02_Go/Go常用框架与实战指南.md>) — net/http, Gin, Echo, GORM, go-zero, configuration/logging/DI, tests et pprof, patterns de concurrence, déploiement.
 
 ## 3. Rust (03_Rust)
 
-- [Notes Rust (organisées)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 17 chapitres : chaîne d'outils, ownership, emprunts et lifetimes, système de types, Trait, pointeurs intelligents, concurrence, async, modules et Cargo, Unsafe et macros.
-- [Questions d'entretien Rust (sélection)](<03_Rust/Rust面试题（精编版）.md>) — 55 questions-réponses fréquentes + 7 problèmes de code.
+- [Notes Rust (organisées)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 chapitres : chaîne d'outils, ownership, emprunts et lifetimes, système de types, Trait, pointeurs intelligents, concurrence, async, modules et Cargo, Unsafe et macros.
+- [Questions d'entretien Rust (sélection)](<03_Rust/Rust面试题（精编版）.md>) — 61 questions-réponses fréquentes + 7 problèmes de code.
 - [Frameworks courants Rust et guide pratique](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, architecture en couches et déploiement.
 - [Projet d'exemple axum-todo-api](<03_Rust/示例项目/axum-todo-api>) — API REST minimale Axum 0.8 + Tokio (passe `cargo check`).
 
@@ -82,4 +82,4 @@ Le contenu de ce dépôt est destiné uniquement à l'étude et à l'échange pe
 
 ---
 
-_Dernière mise à jour : 2026-11-01_
+_Dernière mise à jour : 2027-01-01_

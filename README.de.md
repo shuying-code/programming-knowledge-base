@@ -4,7 +4,7 @@
 
 > Eine persönliche, backend-orientierte Wissensdatenbank, gegliedert in drei Bereiche: **Java / Go / Rust**. Der Inhalt besteht überwiegend aus **Markdown-Dokumenten** (jeweils mit gleichnamigem Word `.docx`), dazu Baidu-Mindmaps und Beispielprojekte. Buch-PDFs werden aus Größen- und Urheberrechtsgründen nicht im Repository bereitgestellt (siehe [Bücherliste](<00_索引/书籍清单.md>)).
 >
-> Zusammenstellung: 2026-11-01
+> Zusammenstellung: 2027-01-01
 
 ## Schnellnavigation
 
@@ -23,13 +23,13 @@
 ## 2. Go (02_Go)
 
 - [Go-Wissensnotizen (überarbeitet)](<02_Go/Go知识笔记合集（整理版）.md>) — 17 Kapitel: Syntax, Slice, Map, Interfaces, Context, Channel, GMP-Scheduling, Locks & Synchronisation, Nebenläufigkeitskontrolle, Memory-Escape, GC, Framework-Ökosystem & Fehlersuche.
-- [Go-Interviewfragen (Auswahl)](<02_Go/Go面试题（精编版）.md>) — 49 häufige Fragen & Antworten + 7 Codeaufgaben.
+- [Go-Interviewfragen (Auswahl)](<02_Go/Go面试题（精编版）.md>) — 55 häufige Fragen & Antworten + 7 Codeaufgaben.
 - [Gängige Go-Frameworks & Praxisleitfaden](<02_Go/Go常用框架与实战指南.md>) — net/http, Gin, Echo, GORM, go-zero, Konfiguration/Logging/DI, Tests & pprof, Nebenläufigkeitsmuster, Deployment.
 
 ## 3. Rust (03_Rust)
 
-- [Rust-Wissensnotizen (überarbeitet)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 17 Kapitel: Toolchain, Ownership, Borrowing & Lifetimes, Typsystem, Trait, Smart Pointer, Nebenläufigkeit, Async, Module & Cargo, Unsafe & Makros.
-- [Rust-Interviewfragen (Auswahl)](<03_Rust/Rust面试题（精编版）.md>) — 55 häufige Fragen & Antworten + 7 Codeaufgaben.
+- [Rust-Wissensnotizen (überarbeitet)](<03_Rust/Rust知识笔记合集（整理版）.md>) — 18 Kapitel: Toolchain, Ownership, Borrowing & Lifetimes, Typsystem, Trait, Smart Pointer, Nebenläufigkeit, Async, Module & Cargo, Unsafe & Makros.
+- [Rust-Interviewfragen (Auswahl)](<03_Rust/Rust面试题（精编版）.md>) — 61 häufige Fragen & Antworten + 7 Codeaufgaben.
 - [Gängige Rust-Frameworks & Praxisleitfaden](<03_Rust/Rust常用框架与实战指南.md>) — Tokio, Axum 0.8, Actix-web 4, sqlx, serde, tracing, tower-http, Schichtenarchitektur & Deployment.
 - [Beispielprojekt axum-todo-api](<03_Rust/示例项目/axum-todo-api>) — minimale REST-API mit Axum 0.8 + Tokio (besteht `cargo check`).
 
@@ -82,4 +82,4 @@ Der Inhalt dieses Repositories dient ausschließlich dem persönlichen Lernen un
 
 ---
 
-_Letzte Aktualisierung: 2026-11-01_
+_Letzte Aktualisierung: 2027-01-01_
