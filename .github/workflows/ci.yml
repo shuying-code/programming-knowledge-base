@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify-docs-and-example:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify core index documents
+        run: |
+          test -f README.md
+          test -f "00_索引/用户操作手册.md"
+          test -f "00_索引/书籍清单.md"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 03_Rust/示例项目/axum-todo-api
+      - name: Check & test axum-todo-api example
+        working-directory: 03_Rust/示例项目/axum-todo-api
+        run: |
+          cargo check
+          cargo test

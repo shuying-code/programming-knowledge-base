@@ -1,8 +1,18 @@
+<a id="readme-top"></a>
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
+    <img alt="Programming Knowledge Base" src="assets/banner-dark.svg" width="100%" />
+  </picture>
+</div>
 # 编程知识库（Java / Go / Rust）
 
 <p align="center">🌐 <b>Language</b>：<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt-BR.md">Português</a></p>
 
 <p align="center">
+  <a href="https://github.com/shuying-code/programming-knowledge-base/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shuying-code/programming-knowledge-base/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Release Build" src="https://github.com/shuying-code/programming-knowledge-base/actions/workflows/release.yml/badge.svg">
   <img alt="Stack" src="https://img.shields.io/badge/stack-Java%20%7C%20Go%20%7C%20Rust-2f6fed">
   <img alt="Format" src="https://img.shields.io/badge/format-Markdown%20%7C%20docx%20%7C%20km-5a3fc0">
@@ -21,6 +31,18 @@
 | **Java** | [知识笔记合集（整理版）](<01_Java/Java知识笔记合集（整理版）.md>) | [面试题（精编版）](<01_Java/Java面试题（精编版）.md>) | [百度脑图大纲](<01_Java/百度脑图/README.md>) |
 | **Go** | [知识笔记合集（整理版）](<02_Go/Go知识笔记合集（整理版）.md>) | [面试题（精编版）](<02_Go/Go面试题（精编版）.md>) | [常用框架与实战指南](<02_Go/Go常用框架与实战指南.md>) |
 | **Rust** | [知识笔记合集（整理版）](<03_Rust/Rust知识笔记合集（整理版）.md>) | [面试题（精编版）](<03_Rust/Rust面试题（精编版）.md>) | [常用框架与实战指南](<03_Rust/Rust常用框架与实战指南.md>) · [示例项目](<03_Rust/示例项目/axum-todo-api>) |
+
+### 知识体系与横向对比脉络
+
+```mermaid
+flowchart LR
+    Idx["00_索引 (手册 · 清单 · 书籍)"] --> Java["01_Java (JVM · 并发 · Spring · 脑图)"]
+    Idx --> Go["02_Go (GMP · GC · 内存分配 · 框架)"]
+    Idx --> Rust["03_Rust (所有权 · Async · 无GC治理 · Axum)"]
+    Java --> Cmp["三语言横向对比 (JDK 6→25+ / Go 1.0→1.25+ / Rust 1.0→2024)"]
+    Go --> Cmp
+    Rust --> Cmp
+```
 
 ## 一、Java（01_Java）
 
@@ -133,3 +155,14 @@ programming-knowledge-base/
 ---
 
 _最后整理：2027-01-01_
+
+---
+
+<div align="center">
+  <p>
+    <a href="#readme-top">⬆️ 返回顶部</a> ·
+    <a href="https://github.com/shuying-code/programming-knowledge-base/releases">Releases</a> ·
+    <a href="https://github.com/shuying-code/programming-knowledge-base/issues">Issues</a> ·
+    <a href="https://github.com/shuying-code">更多开源项目 (@shuying-code)</a>
+  </p>
+</div>
