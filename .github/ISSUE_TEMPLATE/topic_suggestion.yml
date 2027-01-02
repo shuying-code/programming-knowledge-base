@@ -1,0 +1,21 @@
+name: 主题建议
+description: 希望补充新的技术专题、面试题或对比章节
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: 所属方向
+      options:
+        - Java
+        - Go
+        - Rust
+        - 三语言横向对比 / 通用后端
+    validations:
+      required: true
+  - type: textarea
+    id: topic
+    attributes:
+      label: 建议主题与期望涵盖的内容
+    validations:
+      required: true

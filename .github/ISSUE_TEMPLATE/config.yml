@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 知识库首页 / 快速导航
+    url: https://github.com/shuying-code/programming-knowledge-base#readme
+    about: Java / Go / Rust 笔记、面试题与框架实战总览
+  - name: 📘 用户操作手册
+    url: https://github.com/shuying-code/programming-knowledge-base/blob/main/00_%E7%B4%A2%E5%BC%95/%E7%94%A8%E6%88%B7%E6%93%8D%E4%BD%9C%E6%89%8B%E5%86%8C.md
+    about: 阅读、检索与离线文档使用指南

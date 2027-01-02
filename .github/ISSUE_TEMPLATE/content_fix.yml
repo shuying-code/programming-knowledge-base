@@ -1,0 +1,17 @@
+name: 内容纠错
+description: 反馈笔记、面试题或示例代码中的笔误、过时信息或技术错误
+labels: ["documentation"]
+body:
+  - type: input
+    id: path
+    attributes:
+      label: 相关文件路径 / 章节标题
+      placeholder: 例如：02_Go/Go知识笔记合集（整理版）.md -> GMP 调度
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 问题说明与建议修正
+    validations:
+      required: true
